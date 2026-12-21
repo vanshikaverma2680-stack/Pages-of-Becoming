@@ -148,15 +148,8 @@ async function handleSignedIn(user){
       localStorage.setItem('pob2027',JSON.stringify(data));
       toast('Your cloud planner is ready.');
     } else {
-      let local=JSON.parse(localStorage.getItem('pob2027')||'{}');
-      data={
-        ...defaults,
-        ...local,
-        profile:{
-          ...defaults.profile,
-          ...(local.profile||{})
-        }
-      };
+      data=JSON.parse(JSON.stringify(defaults));
+      localStorage.setItem('pob2027',JSON.stringify(data));
     }
 
     hydratingCloud=false;
