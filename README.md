@@ -32,7 +32,7 @@ The interface follows a moody editorial aesthetic, featuring deep burgundy tones
 
 ## 🚀 Live Website
 
-Website coming soon — deployment in progress.
+(https://vanshikaverma2680-stack.github.io/Pages-of-Becoming/)
 
 ## 📌 Project Status
 
