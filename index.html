@@ -97,7 +97,23 @@ function startSupabase(){
 }
 
 function authError(message){let e=$('#authError');if(e)e.textContent=message||'Something went wrong. Please try again.'}
-async function signIn(){authError('');if(!cloudClient){startSupabase();return}let {data:res,error}=await cloudClient.auth.signInWithPassword({email:$('#authEmail').value.trim(),password:$('#authPassword').value});if(error)authError(error.message);else if(res.user)await handleSignedIn(res.user)}
+
+async function signIn(){
+  authError('');
+
+  if(!cloudClient){
+    startSupabase();
+    return;
+  }
+
+  let {error}=await cloudClient.auth.signInWithPassword({
+    email:$('#authEmail').value.trim(),
+    password:$('#authPassword').value
+  });
+
+  if(error) authError(error.message);
+}
+
 async function signUp(){authError('');if(!cloudClient){startSupabase();return}let email=$('#authEmail').value.trim(),password=$('#authPassword').value;if(password.length<8){authError('Please use a password with at least 8 characters.');return}let {data:res,error}=await cloudClient.auth.signUp({email,password});if(error){authError(error.message);return}if(res.session&&res.user)await handleSignedIn(res.user);else authError('Account created. Check your email to confirm your address, then return here to log in.')}
 
 async function handleSignedIn(user){
