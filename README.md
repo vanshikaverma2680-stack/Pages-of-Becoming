@@ -32,7 +32,7 @@ The interface follows a moody editorial aesthetic, featuring deep burgundy tones
 
 ## 🚀 Live Website
 
-[Visit Pages of Becoming](ADD-YOUR-LIVE-WEBSITE-LINK)
+Website coming soon — deployment in progress.
 
 ## 📌 Project Status
 
