@@ -47,11 +47,124 @@ function setCloudStatus(t){let e=$('#cloudStatus');if(e)e.textContent=t}
 function showAuthPane(which){$('#configPane').classList.toggle('hide',which!=='config');$('#loginPane').classList.toggle('hide',which!=='login');$('#authGate').classList.add('show')}
 function configureSupabase(){let url=$('#sbUrl').value.trim().replace(/\/$/,''),key=$('#sbKey').value.trim();if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url)||!key){alert('Please enter a valid Supabase Project URL and publishable key.');return}localStorage.setItem('pob_sb_url',url);localStorage.setItem('pob_sb_key',key);startSupabase()}
 function changeSupabaseConfig(){if(!confirm('Change the connected Supabase project? Your current account data will remain in its existing project.'))return;showAuthPane('config')}
-function startSupabase(){try{if(!window.supabase?.createClient){alert('Could not load the Supabase client. Check your internet connection and refresh.');return}let url=localStorage.getItem('pob_sb_url'),key=localStorage.getItem('pob_sb_key');if(!url||!key){showAuthPane('config');return}cloudClient=window.supabase.createClient(url,key);$('#authIntro').textContent='Log in or create your private account to open your planner.';showAuthPane('login');cloudClient.auth.getSession().then(({data,error})=>{if(error)throw error;if(data.session)handleSignedIn(data.session.user)}).catch(e=>authError(e.message));cloudClient.auth.onAuthStateChange((event,session)=>{if(session?.user)handleSignedIn(session.user);else if(event==='SIGNED_OUT'){cloudUser=null;cloudReady=false;setCloudStatus('SIGNED OUT');$('#accountButton').style.display='none';showAuthPane('login')}})}catch(e){authError(e.message)}}
+
+function startSupabase(){
+  try {
+    if(!window.supabase?.createClient){
+      alert('Could not load the Supabase client. Check your internet connection and refresh.');
+      return;
+    }
+
+    let url=localStorage.getItem('pob_sb_url');
+    let key=localStorage.getItem('pob_sb_key');
+
+    if(!url||!key){
+      showAuthPane('config');
+      return;
+    }
+
+    cloudClient=window.supabase.createClient(url,key);
+    $('#authIntro').textContent='Log in or create your private account to open your planner.';
+
+    cloudClient.auth.onAuthStateChange((event,session)=>{
+      if(session?.user){
+        handleSignedIn(session.user);
+      } else if(event==='SIGNED_OUT'){
+        cloudUser=null;
+        cloudReady=false;
+        setCloudStatus('SIGNED OUT');
+        $('#accountButton').style.display='none';
+        showAuthPane('login');
+      }
+    });
+
+    cloudClient.auth.getSession().then(({data,error})=>{
+      if(error) throw error;
+
+      if(data.session){
+        handleSignedIn(data.session.user);
+      } else if(!cloudUser){
+        showAuthPane('login');
+      }
+    }).catch(e=>{
+      authError(e.message);
+      showAuthPane('login');
+    });
+
+  } catch(e) {
+    authError(e.message);
+  }
+}
+
 function authError(message){let e=$('#authError');if(e)e.textContent=message||'Something went wrong. Please try again.'}
 async function signIn(){authError('');if(!cloudClient){startSupabase();return}let {data:res,error}=await cloudClient.auth.signInWithPassword({email:$('#authEmail').value.trim(),password:$('#authPassword').value});if(error)authError(error.message);else if(res.user)await handleSignedIn(res.user)}
 async function signUp(){authError('');if(!cloudClient){startSupabase();return}let email=$('#authEmail').value.trim(),password=$('#authPassword').value;if(password.length<8){authError('Please use a password with at least 8 characters.');return}let {data:res,error}=await cloudClient.auth.signUp({email,password});if(error){authError(error.message);return}if(res.session&&res.user)await handleSignedIn(res.user);else authError('Account created. Check your email to confirm your address, then return here to log in.')}
-async function handleSignedIn(user){if(cloudUser?.id===user.id&&cloudReady)return;cloudUser=user;cloudReady=false;setCloudStatus('SYNCING…');$('#accountButton').style.display='inline-block';try{let {data:row,error}=await cloudClient.from('planner_data').select('payload,updated_at').eq('user_id',user.id).maybeSingle();if(error)throw error;hydratingCloud=true;if(row?.payload){data={...defaults,...row.payload,profile:{...defaults.profile,...(row.payload.profile||{})}};localStorage.setItem('pob2027',JSON.stringify(data));toast('Your cloud planner is ready.')}else{let local=JSON.parse(localStorage.getItem('pob2027')||'{}');data={...defaults,...local,profile:{...defaults.profile,...(local.profile||{})}}}hydratingCloud=false;cloudReady=true;$('#authGate').classList.remove('show');render(current||'home');if(!row)await pushCloudData();setCloudStatus('CLOUD SYNC ON')}catch(e){hydratingCloud=false;cloudReady=false;setCloudStatus('SYNC ERROR');authError('Could not load planner data: '+e.message);showAuthPane('login')}}
+
+async function handleSignedIn(user){
+  if(cloudUser?.id===user.id&&cloudReady) return;
+  if(handleSignedIn.loadingUserId===user.id) return;
+
+  handleSignedIn.loadingUserId=user.id;
+  cloudUser=user;
+  cloudReady=false;
+  setCloudStatus('SYNCING…');
+  $('#accountButton').style.display='inline-block';
+
+  try {
+    let {data:row,error}=await cloudClient
+      .from('planner_data')
+      .select('payload,updated_at')
+      .eq('user_id',user.id)
+      .maybeSingle();
+
+    if(error) throw error;
+
+    hydratingCloud=true;
+
+    if(row?.payload){
+      data={
+        ...defaults,
+        ...row.payload,
+        profile:{
+          ...defaults.profile,
+          ...(row.payload.profile||{})
+        }
+      };
+      localStorage.setItem('pob2027',JSON.stringify(data));
+      toast('Your cloud planner is ready.');
+    } else {
+      let local=JSON.parse(localStorage.getItem('pob2027')||'{}');
+      data={
+        ...defaults,
+        ...local,
+        profile:{
+          ...defaults.profile,
+          ...(local.profile||{})
+        }
+      };
+    }
+
+    hydratingCloud=false;
+    cloudReady=true;
+    $('#authGate').classList.remove('show');
+    render(current||'home');
+
+    if(!row) await pushCloudData();
+
+    setCloudStatus('CLOUD SYNC ON');
+
+  } catch(e) {
+    hydratingCloud=false;
+    cloudReady=false;
+    setCloudStatus('SYNC ERROR');
+    authError('Could not load planner data: '+e.message);
+    showAuthPane('login');
+
+  } finally {
+    handleSignedIn.loadingUserId=null;
+  }
+}
+
 async function pushCloudData(){if(!cloudClient||!cloudUser||!cloudReady)return;setCloudStatus('SAVING…');try{let {error}=await cloudClient.from('planner_data').upsert({user_id:cloudUser.id,payload:data,updated_at:new Date().toISOString()},{onConflict:'user_id'});if(error)throw error;setCloudStatus('CLOUD SYNC ON')}catch(e){setCloudStatus('SYNC ERROR');console.error('Cloud save failed',e);toast('Cloud save failed. Check your connection / table setup.')}}
 async function signOut(){if(!cloudClient)return;if(!confirm('Sign out of Pages of Becoming on this device? Your saved cloud data will remain in your account.'))return;await cloudClient.auth.signOut()}
 
