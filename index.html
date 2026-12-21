@@ -96,8 +96,7 @@ function startSupabase(){
   }
 }
 
-function authError(message){let e=$('#authError');if(e)e.textContent=message||'Something went wrong. Please try again.'}
-
+function authError(message){let e=$('#authError');if(e)e.textContent=message||''}
 async function signIn(){
   authError('');
 
